@@ -42,11 +42,20 @@ jobs:
         if: github.event_name != 'push'
         run: python scripts/push_data.py push data/first_seen.json data/tracked.json site/data/transactions.json site/data/app.json site/data/estates.json site/data/listings_agency.json site/data/market.json site/data/status.json
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: site
+      - name: 等候上載完成
+        run: sleep 15
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: 發佈失敗，稍後重試
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+      - id: deploy2
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url }}

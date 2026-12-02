@@ -157,9 +157,18 @@ def market():
 
 # ---------------- 美聯 ----------------
 def midland_token():
-  h = curl("https://www.midland.com.hk/zh-hk/list/buy/%E6%B2%B3%E7%95%94%E8%8A%B1%E5%9C%92-E-E00422")
-  mm = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', h, re.S)
-  return json.loads(mm.group(1))["runtimeConfig"]["BUILD_TOKEN"]
+  # 美聯偶然回傳唔完整頁面，重試幾次
+  for i in range(4):
+    h = curl("https://www.midland.com.hk/zh-hk/list/buy/%E6%B2%B3%E7%95%94%E8%8A%B1%E5%9C%92-E-E00422") or ""
+    mm = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', h, re.S)
+    if mm:
+      try:
+        return json.loads(mm.group(1))["runtimeConfig"]["BUILD_TOKEN"]
+      except Exception:
+        pass
+    print(f"  美聯 token 讀取失敗，第 {i+1} 次，稍後重試")
+    time.sleep(20 * (i + 1))
+  raise RuntimeError("美聯 token 讀取失敗")
 
 
 def midland(est, tok):
