@@ -17,14 +17,25 @@ jobs:
   midland:
     runs-on: self-hosted
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: cmd
     env:
       PYTHONUTF8: "1"
       PYTHONIOENCODING: utf-8
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      # 唔用 setup-python：學校電腦禁止執行 PowerShell 腳本，改用 cmd 下載 Python
+      - name: 準備 Python
+        run: |
+          set "PYDIR=%RUNNER_TOOL_CACHE%\py312nuget"
+          if not exist "%PYDIR%\tools\python.exe" (
+            if not exist "%PYDIR%" mkdir "%PYDIR%"
+            curl -sSL -o "%RUNNER_TEMP%\py.zip" https://www.nuget.org/api/v2/package/python/3.12.10
+            tar -xf "%RUNNER_TEMP%\py.zip" -C "%PYDIR%"
+          )
+          echo %PYDIR%\tools>>"%GITHUB_PATH%"
+          "%PYDIR%\tools\python.exe" --version
       - name: 取回資料
         run: python scripts/push_data.py pull
       - name: 讀取美聯放盤
