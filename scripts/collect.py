@@ -487,10 +487,6 @@ def midland_all():
   tok = midland_token()
   now = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%dT%H:%M")
   out = {"generated": now, "estates": {}}
-  # 先試一次：連唔到世紀21就即刻停（保留上次資料），唔好逐個屋苑重試拖幾十分鐘
-  probe = curl(f"{C21}/zh-hk/property-list/sale/{up.quote('沙田第一城')}-e-1", timeout=30, retries=2)
-  if 'class="total"' not in probe and "property-list-item" not in probe:
-    raise SystemExit(f"連唔到世紀21（回應 {len(probe)} 字元），保留上次資料")
   for e in ESTATES:
     if e.get("parent"):
       continue
