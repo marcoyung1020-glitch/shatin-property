@@ -387,7 +387,13 @@ def century21(est):
     return [], 0
   L, N, seen = [], 0, set()
   for path in paths:
-    l, n = century21_one(est, path)
+    try:
+      l, n = century21_one(est, path)
+    except Exception as ex:
+      print(f"  世紀21 {path} 失敗：{ex}", flush=True)
+      if len(paths) == 1 and not est.get("c21_seed"):
+        raise
+      continue
     N += n
     for x in l:
       if x["ref"] not in seen:
@@ -457,10 +463,14 @@ def c21_all():
   for e in ESTATES:
     if e.get("parent"):
       continue
-    L, N = century21(e)
+    try:
+      L, N = century21(e)
+    except Exception as ex:
+      print(e["name"], "失敗", ex, flush=True); L, N = [], 0
+    print("  路徑:", c21_paths(e) if e.get("c21_seed") else e.get("c21"), flush=True)
     for x in L:
       x["estate"] = e["id"]
-    print(e["name"], len(L), N)
+    print(e["name"], len(L), N, flush=True)
     out["estates"][e["id"]] = dict(L=L, N=N)
   if sum(len(v["L"]) for v in out["estates"].values()) < 100:
     raise SystemExit("世紀21放盤太少，唔覆蓋舊資料")
