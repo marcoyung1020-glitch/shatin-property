@@ -43,13 +43,23 @@ for x in LA:
     if x.get("estate") and x["estate"] not in _old_est:
         SEEN[f"_base_est_{x['estate']}"] = NOW; _old_est.add(x["estate"])
 SEEN["_estates"] = sorted(_old_est)
+# 同一屋苑個別代理較遲先有資料（例如新屋苑嘅世紀21／美聯由香港電腦補上）：該代理第一次收錄都當「已放盤」
+_pairs = SEEN.get("_src_est")
+if _pairs is None:  # 首次記錄：現有組合照舊
+    _pairs = sorted({f'{x["src"]}|{x["estate"]}' for x in LA if x.get("estate")})
+_pairs = set(_pairs)
+for x in LA:
+    k = f'{x["src"]}|{x.get("estate")}'
+    if x.get("estate") and k not in _pairs:
+        SEEN[f"_base_se_{k}"] = NOW; _pairs.add(k)
+SEEN["_src_est"] = sorted(_pairs)
 def stamp(key, pub, q, est=None):
     seen = SEEN.setdefault(key, NOW)
     pub = hk(pub)
     if pub and pub[:16] <= seen:
         return pub, q
     src = key.split(":", 1)[0]
-    b = seen == SEEN.get(f"_base_{src}", BASE) or seen == SEEN.get(f"_base_est_{est}")
+    b = seen == SEEN.get(f"_base_{src}", BASE) or seen == SEEN.get(f"_base_est_{est}") or seen == SEEN.get(f"_base_se_{src}|{est}")
     return seen, ("base" if b else "seen")
 L = []
 for x in LA:

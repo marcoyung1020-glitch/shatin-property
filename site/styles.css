@@ -247,3 +247,30 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
   .listing td.c-upd .first-date, .listing td.c-upd .sub2 { display: inline; color: var(--color-text-muted); }
   .listing td.c-upd .sub2::before { content: ' · '; }
 }
+
+/* 地區／屋苑勾選 */
+.est-field { grid-column: span 2; display: flex; flex-direction: column; gap: var(--space-1); position: relative; min-width: 0; }
+.est-field .lbl { font-size: var(--text-xs); color: var(--color-text-muted); }
+.est-pick summary { list-style: none; min-height: 40px; padding: var(--space-2) var(--space-8, 2rem) var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); font-size: var(--text-sm); cursor: pointer; position: relative; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.est-pick summary::-webkit-details-marker { display: none; }
+.est-pick summary::after { content: ""; position: absolute; right: 12px; top: 50%; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-70%) rotate(45deg); opacity: .6; }
+.est-pick[open] summary { border-color: var(--color-primary); }
+.est-panel { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; width: min(640px, calc(100vw - 2rem)); max-height: 70vh; overflow: auto; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: 0 12px 32px oklch(0.2 0.01 80 / 0.18); padding: var(--space-3) var(--space-4); }
+.est-quick { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; padding-bottom: var(--space-3); border-bottom: 1px solid var(--color-border); }
+.est-quick .q-lbl { font-size: var(--text-xs); color: var(--color-text-muted); }
+.est-quick .chip { border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); border-radius: 999px; padding: 4px 12px; font-size: var(--text-xs); cursor: pointer; min-height: 30px; }
+.est-quick .chip.on { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.est-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-5, 1.25rem); padding: var(--space-3) 0; }
+.est-group { display: flex; flex-direction: column; gap: 0; }
+.est-group legend { margin-bottom: 2px; }
+.est-group .area-chk { font-weight: 600; }
+.est-group label.chk:not(.area-chk) { padding-left: 22px; min-height: 30px; }
+.est-group .n { margin-left: auto; font-size: var(--text-xs); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.est-actions { display: flex; gap: var(--space-2); justify-content: flex-end; border-top: 1px solid var(--color-border); padding-top: var(--space-3); position: sticky; bottom: calc(-1 * var(--space-3)); background: var(--color-surface-2); padding-bottom: var(--space-1); }
+.est-actions button { border: 1px solid var(--color-border); background: transparent; color: var(--color-text); border-radius: var(--radius-md); padding: 6px 14px; font-size: var(--text-sm); cursor: pointer; min-height: 36px; }
+.est-actions button.primary { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+@media (max-width: 560px) {
+  .est-field { grid-column: 1 / -1; }
+  .est-panel { width: 100%; }
+  .est-groups { grid-template-columns: 1fr; }
+}

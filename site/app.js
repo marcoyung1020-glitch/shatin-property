@@ -151,8 +151,7 @@ const yieldTxt = x => x.y == null ? '—' : fmt(x.y, 2) + '%' + (x.yEst ? '<span
 /* ---------- 放盤 ---------- */
 let shown = 60;
 function initListings() {
-  const sel = $('#f-estate');
-  DATA.estates.forEach(e => sel.insertAdjacentHTML('beforeend', `<option value="${e.id}">${esc(e.name)}（${esc(e.area)}）</option>`));
+  initEstPick();
   $('#filters').addEventListener('input', () => { shown = 60; renderListings(); });
   $('#more').onclick = () => { shown += 60; renderListings(); };
   // 撳表頭排序；再撳一次倒轉
@@ -163,17 +162,62 @@ function initListings() {
     $('#f-sort').value = `${k}:${d}`; shown = 60; renderListings();
   });
   const q = new URLSearchParams((location.hash.split('?')[1]) || '');
-  if (q.get('e')) sel.value = q.get('e');
+  if (q.get('e')) setEstates(q.get('e').split(','));
   const n = DATA.listings.filter(x => !x.st).length;
   const stale = Object.entries(DATA.status || {}).filter(([, v]) => !v.ok).map(([k, v]) => `${SRC[k]}（資料停留喺 ${(v.last_ok || '').replace('T', ' ')}）`);
   if (stale.length) { const w = $('#stale-note'); w.hidden = false; w.textContent = `注意：今次更新讀唔到 ${stale.join('、')}，暫時顯示上次資料。`; }
   $('#list-sub').textContent = `${n.toLocaleString()} 條放盤記錄 · ${Object.keys(SRC).length} 間代理 · ${DATA.estates.length} 個屋苑`;
   renderListings();
 }
+/* 地區／屋苑勾選 */
+const AREAS = () => [...new Set(DATA.estates.map(e => e.area))];
+function initEstPick() {
+  const cnt = {}; DATA.listings.forEach(x => { if (!x.st) cnt[x.e] = (cnt[x.e] || 0) + 1; });
+  $('#est-quick').innerHTML = `<span class="q-lbl">快速揀地區：</span>` + AREAS().map(a => `<button type="button" class="chip" data-only="${esc(a)}">${esc(a)}</button>`).join('');
+  $('#est-groups').innerHTML = AREAS().map(a => `<fieldset class="est-group"><legend><label class="chk area-chk"><input type="checkbox" data-area="${esc(a)}" checked>${esc(a)}</label></legend>
+    ${DATA.estates.filter(e => e.area === a).map(e => `<label class="chk"><input type="checkbox" name="est" value="${e.id}" data-a="${esc(a)}" checked>${esc(e.name)}<span class="n" title="放售中放盤記錄">${cnt[e.id] || 0}</span></label>`).join('')}</fieldset>`).join('');
+  const pick = $('#est-pick');
+  pick.addEventListener('change', ev => {
+    const t = ev.target;
+    if (t.dataset.area) $$(`input[name=est][data-a="${t.dataset.area}"]`).forEach(i => i.checked = t.checked);
+    syncEst(!!t.dataset.area);
+  });
+  $('#est-quick').onclick = ev => { const a = ev.target.dataset.only; if (a == null) return; $$('input[name=est]').forEach(i => i.checked = i.dataset.a === a); syncEst(true); };
+  $('#est-all').onclick = () => { $$('input[name=est]').forEach(i => i.checked = true); syncEst(true); };
+  $('#est-none').onclick = () => { $$('input[name=est]').forEach(i => i.checked = false); syncEst(true); };
+  $('#est-done').onclick = () => { pick.open = false; };
+  document.addEventListener('click', ev => { if (pick.open && !pick.contains(ev.target)) pick.open = false; });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && pick.open) { pick.open = false; pick.querySelector('summary').focus(); } });
+  syncEst();
+}
+function setEstates(ids) {
+  const want = new Set(ids.filter(Boolean));
+  $$('input[name=est]').forEach(i => i.checked = !want.size || want.has(i.value));
+  syncEst();
+}
+function syncEst(fire) {
+  const all = $$('input[name=est]'), on = all.filter(i => i.checked);
+  AREAS().forEach(a => {
+    const g = all.filter(i => i.dataset.a === a), n = g.filter(i => i.checked).length, box = $(`input[data-area="${a}"]`);
+    box.checked = n === g.length; box.indeterminate = n > 0 && n < g.length;
+  });
+  let txt;
+  if (on.length === all.length) txt = `全部 ${all.length} 個屋苑`;
+  else if (!on.length) txt = '未揀屋苑';
+  else {
+    const full = AREAS().filter(a => all.filter(i => i.dataset.a === a).every(i => i.checked));
+    const rest = on.filter(i => !full.includes(i.dataset.a)).map(i => DATA.estates.find(e => e.id === i.value).name);
+    const parts = [...full, ...rest];
+    txt = parts.length <= 3 ? parts.join('、') : `${parts.slice(0, 2).join('、')} 等 ${on.length} 個屋苑`;
+  }
+  $('#est-sum').textContent = txt;
+  $$('#est-quick .chip').forEach(b => b.classList.toggle('on', on.length > 0 && on.every(i => i.dataset.a === b.dataset.only) && all.filter(i => i.dataset.a === b.dataset.only).every(i => i.checked)));
+  if (fire) { shown = 60; renderListings(); }
+}
 function filtered() {
-  const e = $('#f-estate').value, max = +$('#f-max').value || Infinity, rooms = $('#f-rooms').value,
+  const es = new Set($$('input[name=est]:checked').map(i => i.value)), max = +$('#f-max').value || Infinity, rooms = $('#f-rooms').value,
     area = +$('#f-area').value || 0, psf = +$('#f-psf').value || Infinity, srcs = new Set($$('.srcs input:checked').map(i => i.value)), below = $('#f-below').checked;
-  return DATA.listings.filter(x => (!e || x.e === e) && x.p <= max && srcs.has(x.s) && (!area || (x.a || 0) >= area) && (psf === Infinity || (x.f && x.f <= psf)) &&
+  return DATA.listings.filter(x => es.has(x.e) && x.p <= max && srcs.has(x.s) && (!area || (x.a || 0) >= area) && (psf === Infinity || (x.f && x.f <= psf)) &&
     (rooms === '' || (rooms === '3' ? x.r >= 3 : x.r === +rooms)) && (!below || (!x.st && x.dc >= BELOW)));
 }
 const floorKey = f => /高/.test(f) ? '高' : /中/.test(f) ? '中' : /低|地/.test(f) ? '低' : '';
@@ -333,7 +377,7 @@ function renderEstates() {
     r.onclick = ev => { if (ev.target.closest('a')) return; showEstate(r.dataset.id); };
     r.onkeydown = ev => { if (ev.key === 'Enter') showEstate(r.dataset.id); };
   });
-  $$('[data-goto]').forEach(a => a.onclick = ev => { ev.preventDefault(); $('#f-estate').value = a.dataset.goto; $('#f-max').value = a.dataset.max; shown = 60; renderListings(); location.hash = '#listings'; });
+  $$('[data-goto]').forEach(a => a.onclick = ev => { ev.preventDefault(); setEstates([a.dataset.goto]); $('#f-max').value = a.dataset.max; shown = 60; renderListings(); location.hash = '#listings'; });
 }
 function showEstate(id) {
   const e = EST[id];
@@ -359,7 +403,7 @@ function showEstate(id) {
       </div>
     </div>
   </article>`;
-  $$('[data-goto2]').forEach(b => b.onclick = () => { $('#f-estate').value = id; $('#f-max').value = b.dataset.goto2; shown = 60; renderListings(); location.hash = '#listings'; });
+  $$('[data-goto2]').forEach(b => b.onclick = () => { setEstates([id]); $('#f-max').value = b.dataset.goto2; shown = 60; renderListings(); location.hash = '#listings'; });
   $('#est-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 

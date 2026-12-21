@@ -40,6 +40,14 @@ ESTATES = [
   # 海濤居係新港城第5期：各代理都歸入新港城，由新港城放盤分拆出嚟（唔另外讀取）
   dict(id="ocean-view", name="海濤居", area="馬鞍山", parent="sunshine-city", mid="E00007", c21=731,
        meta=dict(op_date="1996年09月", total_flats="616", no_of_blocks="4", address="西沙路628號")),
+  # 大圍：世紀21 屋苑編號由 c21_seed（該屋苑嘅放盤編號）喺香港電腦自動搵出（可能分期）
+  dict(id="lions-garden", name="金獅花園", area="大圍", mid="E00004", cen="3-DFDJURSYRV", ric="金獅花園-bigest-大圍-hma-hk", c21=["金獅花園-第02期-e-11119"], c21_seed=["Z0130463", "Z893285", "A0136694"]),
+  dict(id="the-riverpark", name="溱岸8號", area="大圍", mid="E000013978", cen="2-DBPPWPPAPW", ric="溱岸8號-estate-大圍-hma-hk", c21_seed=["R0104458"]),
+  dict(id="jubilee-garden", name="金禧花園", area="大圍", mid="E00486", cen="2-GYBGWPPXPS", ric="金禧花園-estate-大圍-hma-hk", c21_seed=["R0097082", "Z0137813"]),
+  dict(id="garden-rivera", name="雲疊花園", area="大圍", mid="E00154", cen="2-DFDVURVSRV", ric="雲疊花園-estate-大圍-hma-hk", c21_seed=["Z895911", "J0134849"]),
+  dict(id="grandway-garden", name="富嘉花園", area="大圍", mid="E00854", cen="2-DFVRQRCXRO", ric="富嘉花園-estate-大圍-hma-hk", c21_seed=["Z0132811", "G873715"]),
+  dict(id="the-met-acappella", name="薈蕎", area="大圍", mid="E000016104", cen="2-DBSPWPPAPK", ric="薈蕎-estate-大圍-hma-hk", c21_seed=["Z0082646", "Z0082812"]),
+  dict(id="the-amber", name="珀玥", area="大圍", mid="E000016526", cen="2-GYPPWWPJWK", ric="珀玥-single-大圍-hma-hk", c21_seed=["A0104881", "Q0100348"]),
 ]
 CHILD = {e["parent"]: e for e in ESTATES if e.get("parent")}
 
@@ -345,10 +353,50 @@ def c21_detail(pid):
               updated=upd.group(1) if upd else "")
 
 
+def c21_paths(est):
+  """世紀21 屋苑列表路徑：c21 可以係數字、路徑或清單；冇就由 c21_seed 放盤詳情頁搵 listUrl（結果快取）"""
+  v = est.get("c21")
+  vs = v if isinstance(v, list) else ([v] if v else [])
+  out = [x if isinstance(x, str) else f"{est['name']}-e-{x}" for x in vs]
+  cache = C21D.setdefault("_eid", {})
+  if est.get("c21_seed"):
+    found = cache.get(est["id"]) or []
+    if not found:
+      for pid in est["c21_seed"]:
+        h = curl(f"{C21}/zh-hk/property/{pid}", retries=2) or ""
+        for m in re.findall(r'/zh-hk/property-list/sale/([^"?\\/]+?-e-\d+)', h):
+          m = up.unquote(m)
+          if est["name"] in m and m not in found:
+            found.append(m)
+      if found:
+        cache[est["id"]] = found
+    out += [x for x in found if x not in out]
+  return out
+
+
+def c21_link(est):
+  """網頁連結：只用已知／已快取嘅路徑（唔會喺 GitHub 伺服器連世紀21）"""
+  v = est.get("c21"); vs = v if isinstance(v, list) else ([v] if v else [])
+  ps = [x if isinstance(x, str) else f"{est['name']}-e-{x}" for x in vs] + (C21D.get("_eid", {}).get(est["id"]) or [])
+  return f"{C21}/zh-hk/property-list/sale/{up.quote(ps[0])}" if ps else f"{C21}/zh-hk/property-list/sale/{up.quote(est['name'])}"
+
+
 def century21(est):
-  if not est.get("c21"):
+  paths = c21_paths(est)
+  if not paths:
     return [], 0
-  base = f"{C21}/zh-hk/property-list/sale/{up.quote(est['name'])}-e-{est['c21']}?sort=updated&order=desc"
+  L, N, seen = [], 0, set()
+  for path in paths:
+    l, n = century21_one(est, path)
+    N += n
+    for x in l:
+      if x["ref"] not in seen:
+        seen.add(x["ref"]); L.append(x)
+  return L, N
+
+
+def century21_one(est, path):
+  base = f"{C21}/zh-hk/property-list/sale/{up.quote(path)}?sort=updated&order=desc"
   items, total, p = [], None, 1
   while p <= 20:
     h = ""
@@ -394,7 +442,7 @@ def century21(est):
       continue
     seen.add(x["id"])
     d = C21D.get(x["id"]) or {}
-    bl = re.sub(r"^沙田\s*|^馬鞍山\s*", "", x["title"]).replace(est["name"], "").strip()
+    bl = re.sub(r"^沙田\s*|^馬鞍山\s*|^大圍\s*", "", x["title"]).replace(est["name"], "").strip()
     bl = re.sub(r"第0*(\d+)期", r"\1期", bl); bl = re.sub(r"第0*(\d+)座", r"\1座", bl); bl = re.sub(r"\s*第$", "", bl).strip()
     L.append(dict(src="c21", ref=x["id"], price=x["price"], area=x["area"], psf=x["psf"], rooms=d.get("rooms"),
                   bldg=bl, floor=d.get("floor"), facing=d.get("facing"), updated=d.get("updated") or "",
@@ -540,7 +588,7 @@ def listings():
                               links=dict(midland="https://www.midland.com.hk/zh-hk/list/buy/%E6%B5%B7%E6%BF%A4%E5%B1%85-P-P000000133",
                                          centanet=f"https://hk.centanet.com/findproperty/list/buy/{up.quote(e['name'])}_{e['cen']}",
                                          ricacorp="https://www.ricacorp.com/zh-hk/property/list/buy/" + up.quote("5期-海濤居-phase-新港城-bigest-hk"),
-                                         c21=f"{C21}/zh-hk/property-list/sale/{up.quote(e['name'])}-e-{e['c21']}")))
+                                         c21=c21_link(e))))
     allL += mL + cL + rL + gL
     estates_out.append(dict(id=e["id"], name=e["name"], area=e["area"], meta=meta, rents=rents,
                             counts=counts,
@@ -548,7 +596,7 @@ def listings():
                               midland=f"https://www.midland.com.hk/zh-hk/list/buy/{up.quote(e['name'])}-E-{e['mid']}",
                               centanet=(f"https://hk.centanet.com/findproperty/list/buy/{up.quote(e['name'])}_{e['cen']}" if e.get("cen") else f"https://hk.centanet.com/findproperty/list/buy?q={up.quote(e['name'])}"),
                               ricacorp=f"https://www.ricacorp.com/zh-hk/property/list/buy/{up.quote(e['ric'])}",
-                              c21=f"{C21}/zh-hk/property-list/sale/{up.quote(e['name'])}-e-{e['c21']}")))
+                              c21=c21_link(e))))
   order = [e["id"] for e in ESTATES]
   estates_out.sort(key=lambda x: order.index(x["id"]))
   # 中原成交紀錄：用嚟判斷已下架放盤係咪已售出
